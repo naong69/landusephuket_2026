@@ -4,7 +4,7 @@ services:
     container_name: luphuket_web
     restart: unless-stopped
     ports:
-      - "8088:80"
+      - "127.0.0.1:8088:80"   # host-only; the public site is served by the reverse proxy in front
     volumes:
       - .:/var/www/html/
     environment:   # values come from .env (copy .env.example)
