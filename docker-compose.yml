@@ -2,6 +2,7 @@ services:
   web:
     build: .
     container_name: luphuket_web
+    restart: unless-stopped
     ports:
       - "8088:80"
     volumes:
@@ -14,12 +15,15 @@ services:
       ADMIN_USER: ${ADMIN_USER:?set ADMIN_USER in .env}
       ADMIN_PASS: ${ADMIN_PASS:?set ADMIN_PASS in .env}
     depends_on:
-      - db
-      - geoserver
+      db:
+        condition: service_started
+      geoserver:
+        condition: service_healthy   # wait until GeoServer answers (it takes 30-90s to start)
 
   db:
     image: mariadb:10.6
     container_name: luphuket_db
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
       MYSQL_DATABASE: ${DB_NAME:-landuse_phuket}
@@ -33,6 +37,13 @@ services:
     image: kartoza/geoserver:2.19.0
     platform: linux/amd64   # image is amd64-only; runs emulated on Apple Silicon
     container_name: luphuket_geoserver
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://localhost:8080/geoserver/web/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s   # GeoServer is slow to start, esp. under emulation
+      retries: 3
     ports:
       - "127.0.0.1:8082:8080"   # GeoServer admin: host-only (use SSH tunnel on production)
     environment:
@@ -46,6 +57,7 @@ services:
   phpmyadmin:
     image: phpmyadmin:latest
     container_name: luphuket_phpmyadmin
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8090:80"     # phpMyAdmin: host-only
     environment:
